@@ -27,6 +27,7 @@ ifeq ($(OS),Windows_NT)
 
     ACCOUNTS   := services\accounts
     ORDERS     := services\orders
+    TERRAFORM  := infra\terraform
     CHECK_ENV  := scripts\check_env.py
     COMMANDS   := scripts\commands.py
 
@@ -42,6 +43,7 @@ else
 
     ACCOUNTS   := services/accounts
     ORDERS     := services/orders
+    TERRAFORM  := infra/terraform
     CHECK_ENV  := scripts/check_env.py
     COMMANDS   := scripts/commands.py
 
@@ -50,7 +52,7 @@ else
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: help check setup test test-stack cov lint fmt run run-orders migrate up down logs ps clean
+.PHONY: help check setup test test-stack cov lint fmt run run-orders migrate up down logs ps stand stand-destroy clean
 
 help: ## Показать список команд
 	@$(PY) $(COMMANDS)
@@ -103,6 +105,12 @@ logs: ## Показать журналы всех сервисов
 
 ps: ## Показать состояние контейнеров
 	docker compose ps
+
+stand: ## Создать учебный стенд по описанию в infra/terraform
+	cd $(TERRAFORM) && tofu init -input=false && tofu apply
+
+stand-destroy: ## Полностью удалить учебный стенд
+	cd $(TERRAFORM) && tofu destroy
 
 ifeq ($(OS),Windows_NT)
 clean: ## Удалить окружение и временные файлы
