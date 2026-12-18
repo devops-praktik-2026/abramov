@@ -4,6 +4,7 @@
 Так тесты не зависят друг от друга и не требуют запущенного PostgreSQL.
 """
 
+import time
 from collections.abc import Iterator
 
 import httpx
@@ -49,17 +50,23 @@ class FakeAccountsService:
     known_ids — номера клиентов, которые «существуют».
     down — сосед не отвечает (как при обрыве сети или таймауте).
     status_code — принудительный код ответа, например 500.
+    delay — сколько секунд сосед «думает» перед ответом. Так ведёт себя
+    поиск имени остановленного контейнера в DNS Docker: около 8 секунд,
+    и ограничение времени httpx на это не распространяется.
     """
 
     def __init__(self) -> None:
         self.known_ids: set[int] = {1, 2}
         self.down = False
         self.status_code: int | None = None
+        self.delay = 0.0
         self.calls: list[dict] = []
 
     def get(self, url: str, **kwargs) -> httpx.Response:
         self.calls.append({"url": url, **kwargs})
         request = httpx.Request("GET", url)
+        if self.delay:
+            time.sleep(self.delay)
         if self.down:
             raise httpx.ConnectTimeout("сервис клиентов не ответил", request=request)
         if self.status_code is not None:

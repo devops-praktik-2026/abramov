@@ -73,6 +73,35 @@ jobs:
       - name: Показать размеры образов
         run: docker images --format "{{.Repository}}:{{.Tag}}  {{.Size}}" | grep ':ci'
 
+  stack:
+    name: Связка сервисов
+    runs-on: ubuntu-latest
+    env:
+      STACK_REQUIRED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Поставить средства проверки
+        run: pip install pytest pytest-cov httpx
+
+      - name: Поднять систему
+        run: docker compose up --build -d --wait --wait-timeout 180
+
+      - name: Проверить связку
+        run: pytest --no-cov tests/integration
+
+      - name: Журналы, если что-то упало
+        if: failure()
+        run: docker compose logs
+
+      - name: Остановить систему
+        if: always()
+        run: docker compose down -v
+
   secrets-scan:
     name: Поиск паролей
     runs-on: ubuntu-latest
