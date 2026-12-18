@@ -50,7 +50,7 @@ else
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: help check setup test cov lint fmt run run-orders migrate up down logs ps clean
+.PHONY: help check setup test test-stack cov lint fmt run run-orders migrate up down logs ps clean
 
 help: ## Показать список команд
 	@$(PY) $(COMMANDS)
@@ -66,6 +66,9 @@ setup: ## Создать окружение и поставить зависим
 
 test: ## Прогнать все тесты
 	$(PYTEST)
+
+test-stack: ## Проверить связку сервисов, поднятых через make up
+	$(PYTEST) --no-cov tests/integration
 
 cov: ## Прогнать тесты и показать покрытие построчно
 	$(PYTEST) --cov-report=term-missing
