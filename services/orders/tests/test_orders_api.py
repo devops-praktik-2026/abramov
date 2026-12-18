@@ -3,6 +3,8 @@
 Поведение, которое здесь проверяется, записано в docs/orders-api.md.
 """
 
+import time
+
 import httpx
 import pytest
 
@@ -178,3 +180,20 @@ def test_unexpected_accounts_answer_is_not_swallowed(client, order_payload, acco
 
     with pytest.raises(httpx.HTTPStatusError):
         client.post("/orders", json=order_payload)
+
+
+def test_hanging_accounts_service_gives_503_within_timeout(
+    client, order_payload, accounts_service, monkeypatch
+):
+    from orders.config import settings
+
+    monkeypatch.setattr(settings, "accounts_timeout_seconds", 0.3)
+    accounts_service.delay = 2.0
+
+    started = time.monotonic()
+    response = client.post("/orders", json=order_payload)
+    elapsed = time.monotonic() - started
+
+    assert response.status_code == 503
+    assert elapsed < 1.0
+    assert response.json()["detail"] == "Сервис клиентов не отвечает"
