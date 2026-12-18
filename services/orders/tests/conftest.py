@@ -6,6 +6,7 @@
 
 from collections.abc import Iterator
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -40,3 +41,37 @@ def client() -> Iterator[TestClient]:
 @pytest.fixture()
 def order_payload() -> dict:
     return {"account_id": 1, "item": "Кофемолка", "quantity": 2}
+
+
+class FakeAccountsService:
+    """Подмена сервиса клиентов: тестам не нужен настоящий сосед по сети.
+
+    known_ids — номера клиентов, которые «существуют».
+    down — сосед не отвечает (как при обрыве сети или таймауте).
+    status_code — принудительный код ответа, например 500.
+    """
+
+    def __init__(self) -> None:
+        self.known_ids: set[int] = {1, 2}
+        self.down = False
+        self.status_code: int | None = None
+        self.calls: list[dict] = []
+
+    def get(self, url: str, **kwargs) -> httpx.Response:
+        self.calls.append({"url": url, **kwargs})
+        request = httpx.Request("GET", url)
+        if self.down:
+            raise httpx.ConnectTimeout("сервис клиентов не ответил", request=request)
+        if self.status_code is not None:
+            return httpx.Response(self.status_code, request=request)
+        account_id = int(url.rstrip("/").rsplit("/", 1)[-1])
+        if account_id in self.known_ids:
+            return httpx.Response(200, json={"id": account_id}, request=request)
+        return httpx.Response(404, json={"detail": "not found"}, request=request)
+
+
+@pytest.fixture(autouse=True)
+def accounts_service(monkeypatch) -> FakeAccountsService:
+    fake = FakeAccountsService()
+    monkeypatch.setattr(httpx, "get", fake.get)
+    return fake

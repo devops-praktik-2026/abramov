@@ -3,6 +3,7 @@
 Поведение, которое здесь проверяется, записано в docs/orders-api.md.
 """
 
+import httpx
 import pytest
 
 
@@ -131,3 +132,49 @@ def test_list_with_bad_params_returns_422(client, params):
     response = client.get("/orders", params=params)
 
     assert response.status_code == 422
+
+
+def test_create_order_for_missing_account_returns_404(client, order_payload):
+    response = client.post("/orders", json=order_payload | {"account_id": 999})
+
+    assert response.status_code == 404
+    assert "999" in response.json()["detail"]
+    assert client.get("/orders", params={"account_id": 999}).json() == []
+
+
+def test_create_order_asks_accounts_service_from_settings(
+    client, order_payload, accounts_service, monkeypatch
+):
+    from orders.config import settings
+
+    monkeypatch.setattr(settings, "accounts_url", "http://accounts.test:9999")
+    monkeypatch.setattr(settings, "accounts_timeout_seconds", 1.5)
+
+    client.post("/orders", json=order_payload)
+
+    assert accounts_service.calls[-1]["url"] == "http://accounts.test:9999/accounts/1"
+    assert accounts_service.calls[-1]["timeout"] == 1.5
+
+
+def test_invalid_payload_does_not_call_accounts_service(client, order_payload, accounts_service):
+    client.post("/orders", json=order_payload | {"quantity": 0})
+
+    assert accounts_service.calls == []
+
+
+def test_create_order_when_accounts_service_is_down_returns_503(
+    client, order_payload, accounts_service
+):
+    accounts_service.down = True
+
+    response = client.post("/orders", json=order_payload)
+
+    assert response.status_code == 503
+    assert client.get("/orders", params={"account_id": 1}).json() == []
+
+
+def test_unexpected_accounts_answer_is_not_swallowed(client, order_payload, accounts_service):
+    accounts_service.status_code = 500
+
+    with pytest.raises(httpx.HTTPStatusError):
+        client.post("/orders", json=order_payload)
