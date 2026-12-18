@@ -76,3 +76,58 @@ def test_read_order_with_non_numeric_id_returns_422(client):
     response = client.get("/orders/abc")
 
     assert response.status_code == 422
+
+
+def test_list_returns_only_orders_of_that_account(client, order_payload):
+    for account_id in (1, 2, 1):
+        client.post("/orders", json=order_payload | {"account_id": account_id})
+
+    response = client.get("/orders", params={"account_id": 1})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body) == 2
+    assert {order["account_id"] for order in body} == {1}
+
+
+def test_list_for_account_without_orders_is_empty(client, order_payload):
+    client.post("/orders", json=order_payload | {"account_id": 2})
+
+    response = client.get("/orders", params={"account_id": 1})
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_list_is_ordered_from_old_to_new(client, order_payload):
+    for item in ("Первый", "Второй", "Третий"):
+        client.post("/orders", json=order_payload | {"item": item})
+
+    response = client.get("/orders", params={"account_id": 1})
+
+    assert [order["item"] for order in response.json()] == ["Первый", "Второй", "Третий"]
+
+
+def test_list_supports_limit_and_offset(client, order_payload):
+    for number in range(5):
+        client.post("/orders", json=order_payload | {"item": f"Товар {number}"})
+
+    response = client.get("/orders", params={"account_id": 1, "limit": 2, "offset": 1})
+
+    assert [order["item"] for order in response.json()] == ["Товар 1", "Товар 2"]
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {},
+        {"account_id": 0},
+        {"account_id": 1, "limit": 0},
+        {"account_id": 1, "limit": 201},
+        {"account_id": 1, "offset": -1},
+    ],
+)
+def test_list_with_bad_params_returns_422(client, params):
+    response = client.get("/orders", params=params)
+
+    assert response.status_code == 422
