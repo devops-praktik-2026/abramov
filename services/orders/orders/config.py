@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     # По умолчанию — файл рядом с проектом, чтобы сервис запускался без Docker.
     database_url: str = "sqlite:///./orders.db"
 
-    service_name: str = "orders"
+    service_name: str="orders"
 
     # Куда ходить за проверкой клиента.
     accounts_url: str = "http://localhost:8001"
