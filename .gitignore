@@ -23,7 +23,7 @@ dist/
 *.tfstate
 *.tfstate.*
 .terraform/
-.terraform.lock.hcl
+# .terraform.lock.hcl коммитится: у всех должна быть одна версия дополнения.
 crash.log
 
 # Ключи доступа
