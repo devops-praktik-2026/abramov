@@ -53,3 +53,26 @@ def test_missing_field_returns_422(client, order_payload, missing_field):
 
     assert response.status_code == 422
     assert missing_field in str(response.json()["detail"])
+
+
+def test_read_created_order(client, order_payload):
+    created = client.post("/orders", json=order_payload).json()
+
+    response = client.get(f"/orders/{created['id']}")
+
+    assert response.status_code == 200
+    assert response.json() == created
+
+
+def test_read_missing_order_returns_404_with_number(client):
+    response = client.get("/orders/99999")
+
+    assert response.status_code == 404
+    assert "99999" in response.json()["detail"]
+    assert "не найден" in response.json()["detail"]
+
+
+def test_read_order_with_non_numeric_id_returns_422(client):
+    response = client.get("/orders/abc")
+
+    assert response.status_code == 422
