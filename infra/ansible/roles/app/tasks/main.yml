@@ -67,6 +67,49 @@
     - Перечитать описание службы
     - Перезапустить orders
 
+# Структура базы меняется до переключения на новый код. Миграции пишутся
+# совместимыми: прежняя версия, которая работает в эту минуту, продолжает
+# работать на новой схеме. Если миграция не прошла, сценарий
+# останавливается, и current по-прежнему указывает на прежнюю версию.
+# Версии до 0.3.0 миграций не имеют — для них шаг пропускается.
+- name: Есть ли у версии команда миграций
+  ansible.builtin.stat:
+    path: "{{ orders_migrate }}"
+  register: migrate_command
+
+- name: Есть ли неприменённые миграции
+  ansible.builtin.command:
+    argv: ["{{ orders_migrate }}", status]
+    chdir: "{{ app_root }}"
+  become_user: deploy
+  register: migrate_status
+  changed_when: false
+  failed_when: migrate_status.rc not in [0, 1]
+  when: migrate_command.stat.exists
+
+- name: Копия базы перед изменением структуры
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - -c
+      - |
+        import sqlite3, sys
+        source, target = sqlite3.connect(sys.argv[1]), sqlite3.connect(sys.argv[2])
+        source.backup(target)
+        target.close()
+      - "{{ app_db_path }}"
+      - "{{ app_root }}/backups/orders-before-{{ package_version }}-{{ ansible_date_time.iso8601_basic_short }}.db"
+  become_user: deploy
+  when: migrate_command.stat.exists and migrate_status.rc == 1
+
+- name: Структура базы обновлена до запуска новой версии
+  ansible.builtin.command:
+    argv: ["{{ orders_migrate }}", upgrade]
+    chdir: "{{ app_root }}"
+  become_user: deploy
+  register: migrate_result
+  when: migrate_command.stat.exists and migrate_status.rc == 1
+
 - name: Ссылка current указывает на выбранную версию
   ansible.builtin.file:
     src: "{{ app_root }}/releases/{{ package_version }}"

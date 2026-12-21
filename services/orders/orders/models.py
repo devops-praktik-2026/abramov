@@ -19,6 +19,9 @@ class Order(Base):
     account_id: Mapped[int] = mapped_column(Integer, index=True, nullable=False)
     item: Mapped[str] = mapped_column(String(100), nullable=False)
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Появился в 0.3.0 (миграция 0002). Необязательный: прежние версии
+    # сервиса о нём не знают, и для их заказов здесь NULL.
+    comment: Mapped[str | None] = mapped_column(String(200), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
