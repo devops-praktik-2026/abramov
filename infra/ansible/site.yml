@@ -1,23 +1,26 @@
 ---
-# Сценарий настройки серверов.
+# Установка выбранной версии сервиса заказов.
 #
 # Запуск из контейнера tools/ansible (см. tools/ansible/README.md):
-#     ansible-playbook -i inventory.ini site.yml
+#     ansible-playbook -i inventory.ini site.yml -e version=v0.1.0
 #
-# Перед запуском собрать пакет приложения на своём компьютере:
-#     make wheel
+# Пакет берётся из GitHub Release этой метки. Контрольная сумма по умолчанию
+# читается из SHA256SUMS того же релиза; её можно задать явно:
+#     -e release_checksum=sha256:<64 шестнадцатеричных символа>
 #
-# Главное свойство: второй запуск подряд ничего не меняет — changed=0.
+# Главное свойство: второй запуск с той же версией ничего не меняет — changed=0.
 
-- name: Настроить сервер под приложение
+- name: Установить версию сервиса заказов
   hosts: app
   become: true
 
   vars:
-    app_version: "0.1.0"
+    release_repository: devops-praktik-2026/abramov
+    package_version: "{{ version | default('') | regex_replace('^v', '') }}"
+    release_url: "https://github.com/{{ release_repository }}/releases/download/v{{ package_version }}"
+    wheel_name: "orders-{{ package_version }}-py3-none-any.whl"
+    release_checksum: "sha256:{{ release_url }}/SHA256SUMS"
     app_root: /opt/orders
-    wheel_name: "orders-{{ app_version }}-py3-none-any.whl"
-    wheel_src: "{{ wheel_path | default(playbook_dir ~ '/../../dist/' ~ wheel_name) }}"
     accounts_url: http://127.0.0.1:8001
 
   pre_tasks:
@@ -26,10 +29,11 @@
         that: not ansible_check_mode
         fail_msg: "Для проверки без изменений используйте --syntax-check."
 
-    - name: Версия пакета записана как X.Y.Z
+    - name: Версия передана как vX.Y.Z
       ansible.builtin.assert:
-        that: app_version is match('^[0-9]+\.[0-9]+\.[0-9]+$')
+        that: version | default('') is match('^v[0-9]+\.[0-9]+\.[0-9]+$')
+        fail_msg: "Укажите версию: -e version=v0.1.0"
 
   roles:
     - base   # пакеты, каталоги, ключи доступа
-    - app    # пакет приложения, настройки, служба
+    - app    # пакет выбранной версии, настройки, служба

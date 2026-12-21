@@ -1,34 +1,51 @@
 ---
-- name: Пакет приложения лежит на сервере
-  ansible.builtin.copy:
-    src: "{{ wheel_src }}"
+# Раскладка на сервере:
+#     /opt/orders/packages/orders-X.Y.Z-py3-none-any.whl   скачанные пакеты
+#     /opt/orders/releases/X.Y.Z/venv                      окружение версии
+#     /opt/orders/current -> releases/X.Y.Z                работающая версия
+# Окружения прежних версий остаются на месте, поэтому возврат — это только
+# переключение ссылки current и перезапуск.
+
+- name: Каталог версии
+  ansible.builtin.file:
+    path: "{{ app_root }}/releases/{{ package_version }}"
+    state: directory
+    owner: deploy
+    group: deploy
+    mode: "0755"
+
+# Сумма сверяется до установки: пакет с чужим содержимым не будет
+# установлен и не заменит работающую версию.
+- name: Пакет скачан из релиза и сверен по SHA256
+  ansible.builtin.get_url:
+    url: "{{ release_url }}/{{ wheel_name }}"
     dest: "{{ app_root }}/packages/{{ wheel_name }}"
+    checksum: "{{ release_checksum }}"
     owner: deploy
     group: deploy
     mode: "0644"
 
-- name: Узнать установленную версию, если окружение уже есть
+- name: Узнать версию в окружении, если оно уже есть
   ansible.builtin.command:
     argv:
-      - "{{ app_root }}/venv/bin/python"
+      - "{{ app_root }}/releases/{{ package_version }}/venv/bin/python"
       - -c
       - "from importlib.metadata import version; print(version('orders'))"
-  register: installed_orders
+  register: release_env
   changed_when: false
   failed_when: false
 
-- name: Пакет установлен в отдельное окружение
+- name: Пакет установлен в окружение своей версии
   ansible.builtin.pip:
     name: "{{ app_root }}/packages/{{ wheel_name }}"
-    virtualenv: "{{ app_root }}/venv"
+    virtualenv: "{{ app_root }}/releases/{{ package_version }}/venv"
     virtualenv_command: /usr/bin/python3 -m venv
     state: present
   become_user: deploy
   environment:
     PIP_DEFAULT_TIMEOUT: "60"
     PIP_RETRIES: "5"
-  when: installed_orders.rc != 0 or installed_orders.stdout != app_version
-  notify: Перезапустить orders
+  when: release_env.rc != 0 or release_env.stdout != package_version
 
 - name: Файл настроек приложения
   ansible.builtin.template:
@@ -46,9 +63,21 @@
     owner: root
     group: root
     mode: "0644"
+  notify:
+    - Перечитать описание службы
+    - Перезапустить orders
+
+- name: Ссылка current указывает на выбранную версию
+  ansible.builtin.file:
+    src: "{{ app_root }}/releases/{{ package_version }}"
+    dest: "{{ app_root }}/current"
+    state: link
+    owner: deploy
+    group: deploy
+    force: true
   notify: Перезапустить orders
 
-- name: Применить перезапуски до проверки здоровья
+- name: Применить перезапуски до проверки
   ansible.builtin.meta: flush_handlers
 
 - name: Служба запущена
@@ -56,24 +85,17 @@
     name: orders
     state: started
 
-- name: Приложение отвечает на /health
+- name: Дождаться работающей версии
   ansible.builtin.uri:
     url: http://127.0.0.1:8000/health
-    status_code: 200
     return_content: true
+    status_code: 200
     timeout: 3
   register: orders_health
-  until: orders_health.status == 200 and (orders_health.json.status | default('')) == 'ok'
+  until: >-
+    orders_health.status == 200 and
+    (orders_health.json.status | default('')) == 'ok' and
+    (orders_health.json.version | default('')) == package_version
   retries: 10
   delay: 2
   changed_when: false
-
-- name: Установлена именно нужная версия
-  ansible.builtin.command:
-    argv:
-      - "{{ app_root }}/venv/bin/python"
-      - -c
-      - "from importlib.metadata import version; print(version('orders'))"
-  register: verified_orders
-  changed_when: false
-  failed_when: verified_orders.stdout != app_version
