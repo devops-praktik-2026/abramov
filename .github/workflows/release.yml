@@ -68,6 +68,12 @@ jobs:
           actual=$(/tmp/check/bin/python -c "from importlib.metadata import version; print(version('orders'))")
           test "$actual" = "$expected"
 
+      - name: Проверить, что миграции входят в пакет и применяются
+        working-directory: /tmp
+        run: |
+          DATABASE_URL=sqlite:////tmp/release-check.db /tmp/check/bin/orders-migrate upgrade
+          DATABASE_URL=sqlite:////tmp/release-check.db /tmp/check/bin/orders-migrate status
+
       - name: Опубликовать релиз
         env:
           GH_TOKEN: ${{ github.token }}

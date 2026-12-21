@@ -14,6 +14,7 @@ class OrderCreate(BaseModel):
     account_id: int = Field(gt=0, examples=[1])
     item: str = Field(min_length=1, max_length=100, examples=["Кофемолка"])
     quantity: int = Field(ge=1, examples=[2])
+    comment: str | None = Field(default=None, max_length=200, examples=["Оставить у двери"])
 
 
 class OrderRead(BaseModel):
@@ -25,6 +26,7 @@ class OrderRead(BaseModel):
     account_id: int
     item: str
     quantity: int
+    comment: str | None
     created_at: datetime
 
 

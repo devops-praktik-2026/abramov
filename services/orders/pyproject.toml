@@ -1,6 +1,6 @@
 [project]
 name = "orders"
-version = "0.2.0"
+version = "0.3.0"
 description = "Сервис заказов — заготовка, которую дописывают студенты"
 requires-python = ">=3.11"
 dependencies = [
@@ -10,6 +10,7 @@ dependencies = [
     "pydantic>=2.9",
     "pydantic-settings>=2.6",
     "sqlalchemy>=2.0.36",
+    "alembic>=1.14",
 ]
 
 [project.optional-dependencies]
@@ -23,5 +24,11 @@ dev = [
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
+[project.scripts]
+orders-migrate = "orders.migrate:run"
+
 [tool.setuptools]
-packages = ["orders"]
+packages = ["orders", "orders.migrations", "orders.migrations.versions"]
+
+[tool.setuptools.package-data]
+"orders.migrations" = ["script.py.mako"]

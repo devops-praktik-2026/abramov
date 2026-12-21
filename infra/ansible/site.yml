@@ -26,6 +26,8 @@
     wheel_name: "orders-{{ package_version }}-py3-none-any.whl"
     release_checksum: "sha256:{{ release_url }}/SHA256SUMS"
     app_root: /opt/orders
+    app_db_path: "{{ app_root }}/orders.db"
+    orders_migrate: "{{ app_root }}/releases/{{ package_version }}/venv/bin/orders-migrate"
     accounts_url: http://127.0.0.1:8001
     app_log_level: info   # параметр запуска uvicorn: critical, error, warning, info, debug, trace
 
