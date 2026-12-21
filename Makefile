@@ -52,7 +52,7 @@ else
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: help check setup test test-stack cov lint fmt run run-orders migrate up down logs ps stand stand-destroy clean
+.PHONY: help check setup test test-stack cov lint fmt run run-orders migrate up down logs ps stand stand-destroy wheel clean
 
 help: ## Показать список команд
 	@$(PY) $(COMMANDS)
@@ -105,6 +105,10 @@ logs: ## Показать журналы всех сервисов
 
 ps: ## Показать состояние контейнеров
 	docker compose ps
+
+wheel: ## Собрать пакет сервиса заказов в dist/ для сценария Ansible
+	$(PYTHON) -m pip install --quiet build
+	$(PYTHON) -m build --wheel --outdir dist $(ORDERS)
 
 stand: ## Создать учебный стенд по описанию в infra/terraform
 	cd $(TERRAFORM) && tofu init -input=false && tofu apply

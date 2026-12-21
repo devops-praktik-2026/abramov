@@ -26,6 +26,9 @@ dist/
 # .terraform.lock.hcl коммитится: у всех должна быть одна версия дополнения.
 crash.log
 
+# Список серверов у каждого свой: создаётся из образца или из tofu output.
+infra/ansible/inventory.ini
+
 # Ключи доступа
 *.pem
 *.key

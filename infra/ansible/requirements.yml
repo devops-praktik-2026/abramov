@@ -1,0 +1,7 @@
+---
+# Коллекции модулей, которыми пользуются роли. В образе tools/ansible они уже
+# есть в составе пакета ansible; файл нужен, если Ansible ставится иначе:
+#     ansible-galaxy collection install -r requirements.yml
+collections:
+  - name: ansible.posix
+  - name: community.general
