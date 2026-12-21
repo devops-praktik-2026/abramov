@@ -13,6 +13,11 @@
 - name: Установить версию сервиса заказов
   hosts: app
   become: true
+  # Серверы обновляются по одному. Если проверка на сервере не прошла,
+  # сценарий останавливается и остальные серверы не трогает: они продолжают
+  # работать на прежней версии.
+  serial: 1
+  max_fail_percentage: 0
 
   vars:
     release_repository: devops-praktik-2026/abramov
@@ -22,6 +27,7 @@
     release_checksum: "sha256:{{ release_url }}/SHA256SUMS"
     app_root: /opt/orders
     accounts_url: http://127.0.0.1:8001
+    app_log_level: info   # параметр запуска uvicorn: critical, error, warning, info, debug, trace
 
   pre_tasks:
     - name: Режим --check этот сценарий не поддерживает

@@ -80,22 +80,50 @@
 - name: Применить перезапуски до проверки
   ansible.builtin.meta: flush_handlers
 
-- name: Служба запущена
-  community.general.supervisorctl:
-    name: orders
-    state: started
+# Проверка после установки. Если сервис не ответил нужной версией,
+# сценарий показывает состояние службы и журнал ошибок и завершается
+# ошибкой: установка неуспешна, остальные серверы не обновляются.
+- name: Проверка после установки
+  block:
+    - name: Служба запущена
+      community.general.supervisorctl:
+        name: orders
+        state: started
 
-- name: Дождаться работающей версии
-  ansible.builtin.uri:
-    url: http://127.0.0.1:8000/health
-    return_content: true
-    status_code: 200
-    timeout: 3
-  register: orders_health
-  until: >-
-    orders_health.status == 200 and
-    (orders_health.json.status | default('')) == 'ok' and
-    (orders_health.json.version | default('')) == package_version
-  retries: 10
-  delay: 2
-  changed_when: false
+    - name: Дождаться работающей версии
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8000/health
+        return_content: true
+        status_code: 200
+        timeout: 3
+      register: orders_health
+      until: >-
+        orders_health.status == 200 and
+        (orders_health.json.status | default('')) == 'ok' and
+        (orders_health.json.version | default('')) == package_version
+      retries: 10
+      delay: 2
+      changed_when: false
+
+  rescue:
+    - name: Состояние службы после неудачной установки
+      ansible.builtin.command: supervisorctl status orders
+      register: failed_status
+      changed_when: false
+      failed_when: false
+
+    - name: Последние строки журнала ошибок
+      ansible.builtin.command: tail -n 4 {{ app_root }}/orders-error.log
+      register: failed_log
+      changed_when: false
+      failed_when: false
+
+    - name: Установка не прошла проверку
+      ansible.builtin.fail:
+        msg:
+          - "УСТАНОВКА {{ package_version }} НА {{ inventory_hostname }} НЕ ПРОШЛА ПРОВЕРКУ"
+          - "/health: {{ orders_health.status | default('нет ответа') }} {{ orders_health.json | default(orders_health.msg | default('')) }}"
+          - "supervisorctl: {{ failed_status.stdout }}"
+          - "журнал ошибок:"
+          - "{{ failed_log.stdout_lines }}"
+          - "Остальные серверы не обновлялись. Исправьте параметр и повторите установку или верните прежнюю версию: make deploy VERSION=v<прежняя>"
