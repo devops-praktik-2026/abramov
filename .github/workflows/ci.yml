@@ -78,6 +78,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       STACK_REQUIRED: "1"
+      # Пароль базы для docker compose — из хранилища секретов репозитория
+      # (Settings → Secrets and variables → Actions), не из файлов.
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
 

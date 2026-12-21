@@ -26,6 +26,10 @@ dist/
 # .terraform.lock.hcl коммитится: у всех должна быть одна версия дополнения.
 crash.log
 
+# Личные значения переменных стенда. Образец без значений — *.tfvars.example
+*.tfvars
+!*.tfvars.example
+
 # Список серверов у каждого свой: создаётся из образца или из tofu output.
 infra/ansible/inventory.ini
 
