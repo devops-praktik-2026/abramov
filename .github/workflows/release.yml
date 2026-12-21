@@ -1,0 +1,77 @@
+# Выпуск версии сервиса заказов.
+#
+# Запускается отправкой метки вида v0.1.0:
+#     git tag v0.1.0
+#     git push origin v0.1.0
+#
+# Собирает wheel из отмеченного коммита и публикует его в GitHub Release
+# вместе с файлом SHA256SUMS. Сценарий Ansible скачивает пакет из релиза
+# и сверяет контрольную сумму до установки.
+#
+# Опубликованный выпуск не переделывается: исправление — это новый номер
+# в pyproject.toml и новая метка.
+
+name: Выпуск
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write   # создать релиз и приложить файлы
+
+jobs:
+  release:
+    name: Сборка и публикация пакета
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Проверить номер версии
+        run: |
+          python - <<'PY'
+          import os, tomllib
+          from pathlib import Path
+
+          config = Path("services/orders/pyproject.toml")
+          version = tomllib.loads(config.read_text())["project"]["version"]
+          tag = os.environ["GITHUB_REF_NAME"]
+          assert tag == f"v{version}", f"метка {tag} не совпадает с версией пакета {version}"
+          PY
+
+      - name: Прогнать тесты перед выпуском
+        run: |
+          pip install --upgrade pip
+          pip install -e "./services/accounts[dev]" -e "./services/orders[dev]"
+          pytest
+
+      - name: Собрать пакет
+        run: |
+          python -m pip install build
+          python -m build --wheel --outdir dist services/orders
+
+      - name: Посчитать контрольные суммы
+        working-directory: dist
+        run: |
+          sha256sum *.whl > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Проверить, что собранный пакет сообщает свою версию
+        run: |
+          python -m venv /tmp/check
+          /tmp/check/bin/pip install --quiet dist/*.whl
+          expected="${GITHUB_REF_NAME#v}"
+          actual=$(/tmp/check/bin/python -c "from importlib.metadata import version; print(version('orders'))")
+          test "$actual" = "$expected"
+
+      - name: Опубликовать релиз
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.whl dist/SHA256SUMS \
+            --title "orders $GITHUB_REF_NAME" \
+            --notes "Пакет сервиса заказов. Установка: infra/ansible/README.md"

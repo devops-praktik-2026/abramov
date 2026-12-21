@@ -52,7 +52,7 @@ else
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: help check setup test test-stack cov lint fmt run run-orders migrate up down logs ps stand stand-destroy wheel clean
+.PHONY: help check setup test test-stack cov lint fmt run run-orders migrate up down logs ps stand stand-destroy wheel deploy clean
 
 help: ## Показать список команд
 	@$(PY) $(COMMANDS)
@@ -106,9 +106,30 @@ logs: ## Показать журналы всех сервисов
 ps: ## Показать состояние контейнеров
 	docker compose ps
 
-wheel: ## Собрать пакет сервиса заказов в dist/ для сценария Ansible
+wheel: ## Собрать пакет сервиса заказов в dist/ так же, как это делает выпуск
 	$(PYTHON) -m pip install --quiet build
 	$(PYTHON) -m build --wheel --outdir dist $(ORDERS)
+
+# Установка выпуска на все серверы стенда одной командой:
+#     make deploy VERSION=v0.1.0
+# Сценарий Ansible работает в контейнере tools/ansible и берёт пакет
+# из GitHub Release этой метки.
+VERSION ?=
+ANSIBLE_PLAYBOOK := ansible-playbook -i inventory.ini site.yml -e version=$(VERSION)
+
+ifeq ($(OS),Windows_NT)
+deploy: ## Установить выпуск на стенд: make deploy VERSION=v0.1.0
+	@if "$(VERSION)"=="" (echo Укажите версию: make deploy VERSION=v0.1.0 & exit /b 1)
+	powershell -NoProfile -ExecutionPolicy Bypass -Command "& .\tools\ansible\Start-Ansible.ps1 -NonInteractive -Command ('$(ANSIBLE_PLAYBOOK)' -split ' ')"
+else
+deploy: ## Установить выпуск на стенд: make deploy VERSION=v0.1.0
+	@test -n "$(VERSION)" || { echo "Укажите версию: make deploy VERSION=v0.1.0"; exit 1; }
+	docker run --rm \
+	    --mount type=bind,source=$(CURDIR),target=/workspace,readonly \
+	    --mount type=bind,source=$(HOME)/.ssh/id_ed25519,target=/run/key-source,readonly \
+	    --tmpfs /run/ansible-ssh:mode=0700 \
+	    praktikum-ansible:14.6 $(ANSIBLE_PLAYBOOK)
+endif
 
 stand: ## Создать учебный стенд по описанию в infra/terraform
 	cd $(TERRAFORM) && tofu init -input=false && tofu apply
