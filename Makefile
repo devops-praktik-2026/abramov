@@ -30,6 +30,7 @@ ifeq ($(OS),Windows_NT)
     TERRAFORM  := infra\terraform
     CHECK_ENV  := scripts\check_env.py
     COMMANDS   := scripts\commands.py
+    STAND_HEALTH := scripts\stand_health.py
 
     # Те же программы, но вызванные из подпапки сервиса
     ALEMBIC_UP := ..\..\.venv\Scripts\alembic.exe
@@ -47,6 +48,7 @@ else
     TERRAFORM  := infra/terraform
     CHECK_ENV  := scripts/check_env.py
     COMMANDS   := scripts/commands.py
+    STAND_HEALTH := scripts/stand_health.py
 
     ALEMBIC_UP := ../../.venv/bin/alembic
     UVICORN_UP := ../../.venv/bin/uvicorn
@@ -54,7 +56,7 @@ else
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: help check setup test test-stack cov lint fmt run run-orders migrate migrate-orders up down logs ps stand stand-destroy wheel deploy clean
+.PHONY: help check setup test test-stack cov lint fmt run run-orders migrate migrate-orders up down logs ps stand stand-destroy stand-health wheel deploy clean
 
 help: ## Показать список команд
 	@$(PY) $(COMMANDS)
@@ -110,6 +112,11 @@ logs: ## Показать журналы всех сервисов
 
 ps: ## Показать состояние контейнеров
 	docker compose ps
+
+# Ответ /health обоих серверов стенда: состояние и номер работающей версии.
+# Порты 8101 и 8102 задаёт infra/terraform (app_base_port).
+stand-health: ## Проверить оба сервера стенда и показать их версии
+	@$(PY) $(STAND_HEALTH)
 
 wheel: ## Собрать пакет сервиса заказов в dist/ так же, как это делает выпуск
 	$(PYTHON) -m pip install --quiet build
