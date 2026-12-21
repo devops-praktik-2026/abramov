@@ -4,17 +4,18 @@
     uvicorn orders.main:app --reload --port 8002
 
 Документация по адресам, которые сервис понимает: http://localhost:8002/docs
+
+Таблицы сервис сам не создаёт: структуру базы задают миграции, и они
+применяются до запуска кода командой `orders-migrate upgrade`
+(make migrate-orders, CMD образа Docker, сценарий Ansible).
 """
 
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 from importlib.metadata import version
 
 from fastapi import FastAPI
 
 from orders.api import router
 from orders.config import settings
-from orders.db import Base, engine
 from orders.schemas import HealthRead
 
 # Номер берётся из установленного пакета (поле version в pyproject.toml).
@@ -22,19 +23,10 @@ from orders.schemas import HealthRead
 PACKAGE_VERSION = version("orders")
 
 
-@asynccontextmanager
-async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    # Таблицы создаются при старте, если их ещё нет. Миграции для заказов
-    # появятся вместе с первым изменением структуры (карточка 4.4).
-    Base.metadata.create_all(engine)
-    yield
-
-
 app = FastAPI(
     title="Сервис заказов",
     description="Создание заказов для существующих клиентов. Договорённость: docs/orders-api.md",
     version=PACKAGE_VERSION,
-    lifespan=lifespan,
 )
 
 app.include_router(router)

@@ -34,6 +34,7 @@ ifeq ($(OS),Windows_NT)
     # Те же программы, но вызванные из подпапки сервиса
     ALEMBIC_UP := ..\..\.venv\Scripts\alembic.exe
     UVICORN_UP := ..\..\.venv\Scripts\uvicorn.exe
+    ORDERS_MIGRATE_UP := ..\..\.venv\Scripts\orders-migrate.exe
 else
     # ---------- Linux и macOS ----------
     PY         ?= python3
@@ -49,10 +50,11 @@ else
 
     ALEMBIC_UP := ../../.venv/bin/alembic
     UVICORN_UP := ../../.venv/bin/uvicorn
+    ORDERS_MIGRATE_UP := ../../.venv/bin/orders-migrate
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: help check setup test test-stack cov lint fmt run run-orders migrate up down logs ps stand stand-destroy wheel deploy clean
+.PHONY: help check setup test test-stack cov lint fmt run run-orders migrate migrate-orders up down logs ps stand stand-destroy wheel deploy clean
 
 help: ## Показать список команд
 	@$(PY) $(COMMANDS)
@@ -89,7 +91,10 @@ migrate: ## Применить миграции базы данных к сер�
 run: migrate ## Запустить сервис клиентов: http://localhost:8001/docs
 	cd $(ACCOUNTS) && $(UVICORN_UP) accounts.main:app --reload --port 8001
 
-run-orders: ## Запустить сервис заказов: http://localhost:8002/docs
+migrate-orders: ## Применить миграции базы данных к сервису заказов
+	cd $(ORDERS) && $(ORDERS_MIGRATE_UP) upgrade
+
+run-orders: migrate-orders ## Запустить сервис заказов: http://localhost:8002/docs
 	cd $(ORDERS) && $(UVICORN_UP) orders.main:app --reload --port 8002
 
 up: ## Поднять всю систему в контейнерах

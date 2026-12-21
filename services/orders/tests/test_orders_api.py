@@ -215,3 +215,22 @@ def test_hanging_accounts_service_gives_503_within_timeout(
     assert response.status_code == 503
     assert elapsed < 1.0
     assert response.json()["detail"] == "Сервис клиентов не отвечает"
+
+
+def test_create_order_with_comment(client, order_payload):
+    response = client.post("/orders", json=order_payload | {"comment": "Оставить у двери"})
+
+    assert response.status_code == 201
+    assert response.json()["comment"] == "Оставить у двери"
+
+
+def test_comment_is_optional(client, order_payload):
+    response = client.post("/orders", json=order_payload)
+
+    assert response.json()["comment"] is None
+
+
+def test_comment_longer_than_200_is_rejected(client, order_payload):
+    response = client.post("/orders", json=order_payload | {"comment": "я" * 201})
+
+    assert response.status_code == 422
