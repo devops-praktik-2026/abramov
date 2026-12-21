@@ -1,0 +1,7 @@
+---
+# Перезапуск только по уведомлению: если ни пакет, ни настройки не менялись,
+# служба не трогается.
+- name: Перезапустить orders
+  community.general.supervisorctl:
+    name: orders
+    state: restarted
