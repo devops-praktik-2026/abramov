@@ -1,7 +1,7 @@
 """Запросы, которые умеет обрабатывать сервис заказов."""
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from orders.accounts_client import ensure_account_exists
@@ -29,11 +29,15 @@ def create_order(payload: OrderCreate, session: Session = Depends(get_session)) 
 
 @router.get("", response_model=list[OrderRead], summary="Список заказов клиента")
 def list_orders(
+    response: Response,
     account_id: int = Query(gt=0, description="Номер клиента"),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     session: Session = Depends(get_session),
 ) -> list[Order]:
+    # Сколько всего заказов у клиента — без учёта limit и offset.
+    total = session.scalar(select(func.count()).where(Order.account_id == account_id))
+    response.headers["X-Total-Count"] = str(total)
     stmt = (
         select(Order)
         .where(Order.account_id == account_id)

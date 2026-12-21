@@ -120,6 +120,24 @@ def test_list_supports_limit_and_offset(client, order_payload):
     assert [order["item"] for order in response.json()] == ["Товар 1", "Товар 2"]
 
 
+def test_list_reports_total_count_of_account_orders(client, order_payload):
+    # Страница короче полного списка: сколько всего заказов, видно по заголовку.
+    for number in range(5):
+        client.post("/orders", json=order_payload | {"item": f"Товар {number}"})
+    client.post("/orders", json=order_payload | {"account_id": 2})
+
+    response = client.get("/orders", params={"account_id": 1, "limit": 2})
+
+    assert len(response.json()) == 2
+    assert response.headers["X-Total-Count"] == "5"
+
+
+def test_list_total_count_is_zero_without_orders(client):
+    response = client.get("/orders", params={"account_id": 1})
+
+    assert response.headers["X-Total-Count"] == "0"
+
+
 @pytest.mark.parametrize(
     "params",
     [
