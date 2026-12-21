@@ -110,4 +110,7 @@ POST /orders
 
 Служебный запрос для проверки после установки. В базу и к соседям не ходит.
 
-**Ответ 200:** `{"status": "ok", "service": "orders"}`.
+**Ответ 200:** `{"status": "ok", "service": "orders", "version": "0.1.0"}`.
+
+`version` — номер установленного пакета (поле `version` в
+`services/orders/pyproject.toml`). По нему видно, какая версия работает.

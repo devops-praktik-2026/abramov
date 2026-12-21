@@ -3,9 +3,9 @@
 # Два этапа. На первом ставятся зависимости, на втором остаётся только
 # результат: ни компилятора, ни исходников зависимостей в итоговом образе нет.
 #
-# На первом этапе код сервиса не копируется вовсе: список зависимостей
+# На первом этапе зависимости ставятся до копирования кода: их список
 # берётся из pyproject.toml. Поэтому правка кода не трогает слой с
-# зависимостями, и пересобирается только последняя строка COPY.
+# зависимостями: пересобираются только шаги после COPY orders.
 # (В образце со слайда `COPY orders` стоял до `pip install`, и любая правка
 # кода переустанавливала все зависимости — проверено сборкой.)
 
@@ -17,6 +17,14 @@ COPY pyproject.toml ./
 RUN python -c "import tomllib; print('\n'.join(tomllib.load(open('pyproject.toml', 'rb'))['project']['dependencies']))" > requirements.txt \
     && pip install --no-cache-dir --prefix=/install -r requirements.txt
 
+# Сам сервис ставится как пакет: /health берёт номер версии из метаданных
+# пакета (importlib.metadata), а у просто скопированной папки их нет.
+# Инструменты сборки ставятся до копирования кода, чтобы правка кода
+# не скачивала их заново.
+RUN pip install --no-cache-dir "setuptools>=68" wheel
+COPY orders ./orders
+RUN pip wheel --no-cache-dir --no-deps --no-build-isolation --wheel-dir /wheels .
+
 # ---------- этап 2: собираем итоговый образ ----------
 FROM python:3.12-slim
 
@@ -24,12 +32,13 @@ FROM python:3.12-slim
 RUN useradd --create-home --uid 1000 app
 
 COPY --from=builder /install /usr/local
+COPY --from=builder /wheels /wheels
+RUN pip install --no-cache-dir --no-deps /wheels/*.whl && rm -rf /wheels
 
 WORKDIR /app
 # Каталог приложения принадлежит app: сервис создаёт здесь файл базы
 # orders.db. Без этого не-администратор не может стартовать.
 RUN chown app:app /app
-COPY orders ./orders
 
 USER app
 EXPOSE 8000

@@ -53,13 +53,13 @@ ansible_ssh_common_args='-o StrictHostKeyChecking=accept-new -o UserKnownHostsFi
 ansible-inventory -i inventory.ini --graph
 ansible -i inventory.ini app -m wait_for_connection -a 'timeout=60'
 ansible -i inventory.ini app -m ping
-ansible-playbook -i inventory.ini site.yml --syntax-check
-ansible-playbook -i inventory.ini site.yml
+ansible-playbook -i inventory.ini site.yml --syntax-check -e version=v0.1.0
+ansible-playbook -i inventory.ini site.yml -e version=v0.1.0
 ```
 
 | Команда/проверка | Где выполняется | Адрес |
 | --- | --- | --- |
-| `tofu`, `docker`, `git`, сборка wheel | Windows PowerShell | Прежний проект и состояние Windows |
+| `tofu`, `docker`, `git`, `make deploy` | Windows PowerShell | Прежний проект и состояние Windows |
 | Вход `ssh` с Windows | Windows PowerShell | `127.0.0.1:2201` или `2202` |
 | Подключение Ansible по SSH | Контейнер Ansible | `host.docker.internal:2201` или `2202` |
 | Внешняя проверка `curl.exe` | Windows PowerShell | `127.0.0.1:8101` или `8102` |
@@ -73,3 +73,41 @@ ansible-playbook -i inventory.ini site.yml
 ```powershell
 .\tools\ansible\Start-Ansible.ps1 -NonInteractive -Command @('ansible', '-i', 'inventory.ini', 'app', '-m', 'ping')
 ```
+
+## Выпуск и установка версии
+
+Версия выпускается меткой. Метку ставят на коммит в `main`, где уже есть
+`.github/workflows/release.yml`, а номер в метке совпадает с полем `version`
+в `services/orders/pyproject.toml`:
+
+```powershell
+git switch main
+git pull --ff-only
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+Workflow «Выпуск» проверяет номер, прогоняет тесты, собирает wheel и
+публикует его в GitHub Release вместе с `SHA256SUMS`.
+
+Установка на оба сервера — одна команда из корня проекта:
+
+```powershell
+make deploy VERSION=v0.1.0
+```
+
+Сценарий скачивает wheel из релиза и сверяет его с `SHA256SUMS` до установки.
+Каждая версия ставится в своё окружение `/opt/orders/releases/X.Y.Z/venv`.
+Ссылка `/opt/orders/current` указывает на работающую версию. После
+перезапуска сценарий ждёт, пока `/health` ответит `status=ok` и нужный
+`version`; иначе установка завершается ошибкой.
+
+Какая версия работает сейчас:
+
+```powershell
+curl.exe -s http://127.0.0.1:8101/health
+curl.exe -s http://127.0.0.1:8102/health
+```
+
+Контрольную сумму можно задать явно, а не брать из релиза:
+`-e release_checksum=sha256:<64 символа>`.
