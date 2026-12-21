@@ -3,13 +3,18 @@
 # Здесь три части: база данных, сервис клиентов и сервис заказов.
 # Обратите внимание на depends_on с condition — без него сервис клиентов
 # стартует раньше базы данных и падает.
+#
+# Пароль базы в этом файле не записан: docker compose берёт его из
+# переменной окружения POSTGRES_PASSWORD или из файла .env рядом
+# (образец — .env.example). В автоматических проверках он приходит из
+# хранилища секретов GitHub.
 
 services:
   db:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: praktikum
-      POSTGRES_PASSWORD: praktikum
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?задайте POSTGRES_PASSWORD в .env, образец в .env.example}
       POSTGRES_DB: accounts
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -22,7 +27,7 @@ services:
   accounts:
     build: ./services/accounts
     environment:
-      DATABASE_URL: postgresql+psycopg://praktikum:praktikum@db:5432/accounts
+      DATABASE_URL: postgresql+psycopg://praktikum:${POSTGRES_PASSWORD}@db:5432/accounts
     depends_on:
       db:
         condition: service_healthy

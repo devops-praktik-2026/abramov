@@ -1,0 +1,7 @@
+# Образец личных значений стенда. Скопируйте и заполните:
+#     cp terraform.tfvars.example terraform.tfvars
+#
+# terraform.tfvars в репозиторий не попадает (.gitignore). Вместо файла
+# можно задать переменную окружения: $env:TF_VAR_db_password = "..."
+
+db_password = ""

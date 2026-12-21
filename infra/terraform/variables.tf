@@ -1,5 +1,5 @@
 # Значения, которые могут отличаться у разных пар.
-# Пароль здесь учебный и нужен только на своей машине. Настоящие пароли
+# Паролей здесь нет: они приходят снаружи (см. db_password).
 
 variable "project_name" {
   description = "Приставка в именах создаваемых объектов"
@@ -37,10 +37,12 @@ variable "db_user" {
   default     = "praktikum"
 }
 
+# Значения по умолчанию нет намеренно: пароль в репозитории не хранится.
+# Передаётся переменной окружения TF_VAR_db_password или личным файлом
+# terraform.tfvars (он в .gitignore, образец — terraform.tfvars.example).
 variable "db_password" {
-  description = "Пароль базы данных (учебный, только для стенда)"
+  description = "Пароль базы данных стенда"
   type        = string
-  default     = "praktikum"
   sensitive   = true
 }
 
