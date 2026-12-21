@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [string]$RepoRoot = (Get-Location).Path,
     [string]$PrivateKey = (Join-Path $env:USERPROFILE '.ssh/id_ed25519'),
