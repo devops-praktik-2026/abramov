@@ -1,13 +1,17 @@
 ---
 # Перезапуск только по уведомлению: если ни версия, ни настройки не менялись,
 # служба не трогается. Обработчики выполняются в порядке этого файла.
+#
+# Обработчики не решают, удалась ли установка: если процесс не поднялся,
+# это видит «Проверка после установки» и показывает причину.
 
-# Новый текст описания службы надзиратель видит только после reread/update.
+# Новый текст описания службы надзиратель видит только после update.
 - name: Перечитать описание службы
   ansible.builtin.command: supervisorctl update orders
   changed_when: true
+  failed_when: false
 
 - name: Перезапустить orders
-  community.general.supervisorctl:
-    name: orders
-    state: restarted
+  ansible.builtin.command: supervisorctl restart orders
+  changed_when: true
+  failed_when: false
